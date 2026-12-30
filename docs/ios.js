@@ -1,13 +1,14 @@
 // 이름: ios.js / 설명: 아이폰(사파리)에서 앱 대신 해 주는 것들 — 센서, 위치, 사람 찾는 엔진. 웹판에만 들어가요
-const WEB_CONFIG = { VERSION: 14, NAME: '1.1.1', APK: 'https://github.com/zoongum/ppang/raw/main/ppang.apk', TURN_MAX: 12 }; // VERSION은 앱과 같아야 같이 할 수 있어요
+const WEB_CONFIG = { VERSION: 15, NAME: '1.1.2', APK: 'https://github.com/zoongum/ppang/raw/main/ppang.apk', TURN_MAX: 12 }; // VERSION은 앱과 같아야 같이 할 수 있어요
 (() => {
   /* ---------- 방향 센서: 폰이 어떻게 돌아가 있는지(R) 하나로 회전, 기울기, 나침반을 다 구해요 ---------- */
-  let R = null, at = 0, turn = '', lean = '', face = '', s = 1, off = null; const D = Math.PI / 180;
+  let R = null, at = 0, turn = '', lean = '', face = '', s = 1, off = null, az0 = null, orb = 0; const D = Math.PI / 180;
   const see = e => { if (e.alpha === null || e.beta === null) return; const [a, b, g] = [e.alpha * D, e.beta * D, e.gamma * D], ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g), t = (e.timeStamp || performance.now()) / 1000;
     const N = [ca * cg - sa * sb * sg, -cb * sa, cg * sa * sb + ca * sg, cg * sa + ca * sb * sg, ca * cb, sa * sg - ca * cg * sb, -cb * sg, sb, cb * cg];
     if (Math.abs(N[6]) > .35) s = N[6] > 0 ? 1 : -1; // 가로로 든 쪽
     lean = `${Math.asin(Math.max(-1, Math.min(1, -N[8]))).toFixed(4)},${Math.atan2(-s * N[7], s * N[6]).toFixed(4)}`;
     if (R && t > at && t - at < .2) { const q = (i, j) => R[i] * N[j] + R[i + 3] * N[j + 3] + R[i + 6] * N[j + 6], dt = t - at, wx = (q(2, 1) - q(1, 2)) / 2 / dt, wy = (q(0, 2) - q(2, 0)) / 2 / dt; if (Math.hypot(wx, wy) < WEB_CONFIG.TURN_MAX) turn = `${(s * wx).toFixed(3)},${(-s * wy).toFixed(3)}`; }
+    { const az = Math.atan2(N[2], -N[5]), d = az0 === null ? 0 : ((az - az0) % 6.283185 + 9.424778) % 6.283185 - 3.141593; if (Math.abs(d) < 1) orb += d; az0 = az; } // 물건 둘레를 돈 각도
     if (t !== at) { R = N; at = t; }
     const h = e.webkitCompassHeading; if (typeof h === 'number' && h >= 0 && !(e.webkitCompassAccuracy < 0)) { const y = Math.atan2(N[1], N[4]) / D, d = ((h - y) % 360 + 540) % 360 - 180; off = off === null ? d : off + (((d - off) % 360 + 540) % 360 - 180) * .1; }
     if (off !== null) { const x = -N[2] + s * N[0], y = -N[5] + s * N[3]; if (x * x + y * y > .02) face = ((Math.atan2(x, y) / D + off + 720) % 360).toFixed(1); } };
@@ -18,7 +19,7 @@ const WEB_CONFIG = { VERSION: 14, NAME: '1.1.1', APK: 'https://github.com/zoongu
   /* ---------- 위치: 죽었을 때 레이더에만 ---------- */
   let spot = null, watch = null;
   window.PB = { web: true, version: () => WEB_CONFIG.VERSION, versionName: () => WEB_CONFIG.NAME, vibrate() { }, stop() { }, room() { }, code: () => '-',
-    gyro: () => performance.now() / 1000 - at < .3 ? turn : '', tilt: () => lean, north: () => face,
+    gyro: () => performance.now() / 1000 - at < .3 ? turn : '', tilt: () => lean, orbit: () => orb, north: () => face,
     locStart() { if (watch === null && navigator.geolocation) watch = navigator.geolocation.watchPosition(p => { spot = p; }, () => { }, { enableHighAccuracy: true, maximumAge: 2000 }); }, locStop() { if (watch !== null) navigator.geolocation.clearWatch(watch); watch = spot = null; },
     loc: () => spot ? `${spot.coords.latitude.toFixed(7)},${spot.coords.longitude.toFixed(7)},${Math.round(spot.coords.accuracy)},${Math.max(0, Date.now() - spot.timestamp)}` : '' };
 
